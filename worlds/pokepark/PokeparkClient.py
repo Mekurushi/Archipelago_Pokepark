@@ -321,11 +321,14 @@ class PokeparkContext(SuperContext):
     async def write_string_to_buffer(self, text: str):
         # Truncate text to fit in the buffer, then write to buffer
         text_bytes = text.encode("utf-8")
-        if len(text_bytes) >= CLIENT_TEXT_BUFFER_SIZE:
-            for i in range(CLIENT_TEXT_BUFFER_SIZE - 7, CLIENT_TEXT_BUFFER_SIZE + 1):
+        max_payload = CLIENT_TEXT_BUFFER_SIZE - 1
+        if len(text_bytes) > max_payload:
+            cutoff = max_payload
+            for i in range(max_payload - 6, max_payload):
                 if text_bytes[i] == 0x0e:  # color control sequence, don't want to truncate!
+                    cutoff = i
                     break
-            text_bytes = text_bytes[: i - 1]
+            text_bytes = text_bytes[:cutoff]
 
         if self.addresses.ARCHIPELAGO_TEXT_BUFFER_ADDRESS != 0x0:
             dme.write_bytes(
