@@ -110,6 +110,11 @@ class PokeparkCommandProcessor(ClientCommandProcessor):
 
             logger.info(f"In-game client text is now {'enabled' if not current else 'disabled'}")
 
+    def _cmd_toggle_connection_change_filter(self) -> None:
+        """Toggle filtering of player connection changes from the in-game message display."""
+        if isinstance(self.ctx, PokeparkContext):
+            self.ctx.toggle_filter_connection_changes()
+
     def _cmd_fps(self):
         """Toggle client text ingame. Overrides default setting."""
         if isinstance(self.ctx, PokeparkContext):
@@ -141,6 +146,7 @@ class PokeparkContext(SuperContext):
         self.game_id: Optional[bytes] = None
         self.addresses: Optional[ClientAddresses] = None
         self.ingame_client_messages: list[tuple[float, str]] = []
+        self.filter_connection_changes = False
 
         self.ingame_json_parser = IngameJSONParser(self)
         self.is_text_buffer_empty = True
@@ -311,12 +317,22 @@ class PokeparkContext(SuperContext):
 
     def on_print_json(self, args: dict):
         # Don't show messages in-game for item sends irrelevant to this slot
-        if not self.is_uninteresting_item_send(args):
+        if not self.is_uninteresting_item_send(args) \
+                and (not self.filter_connection_changes or not self.is_connection_change(args)):
             self.forward_client_message(
                 self.ingame_json_parser(copy.deepcopy(args["data"]))
             )
 
         super().on_print_json(args)
+
+    def toggle_filter_connection_changes(self) -> None:
+        self.filter_connection_changes = not self.filter_connection_changes
+        if self.filter_connection_changes:
+            announcement = "Connection changes are now filtered from the in-game display"
+        else:
+            announcement = "Connection changes are no longer filtered from the in-game display"
+        logger.info(announcement)
+        self.forward_client_message(announcement)
 
     async def write_string_to_buffer(self, text: str):
         # Truncate text to fit in the buffer, then write to buffer
